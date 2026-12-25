@@ -10,6 +10,8 @@ pub enum ClientError {
     Store(String),
     #[error("identity store authentication failed (wrong passphrase or corrupted store)")]
     StoreAuthFailed,
+    #[error("OS credential store unavailable or wrapping key missing: {0}")]
+    KeyringUnavailable(String),
     #[error("contact identity key has changed; explicit trust reset required")]
     IdentityChanged,
     #[error("fingerprint does not match the pinned contact key")]

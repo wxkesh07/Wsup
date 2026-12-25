@@ -17,12 +17,17 @@ HKDF-SHA-256.
 - Identity fingerprints with explicit **Unverified → Verified** states;
   changed peer keys fail closed until you re-verify out-of-band.
 - Tampered, replayed, reordered, wrong-recipient and cross-session
-  messages are rejected (45 automated tests, incl. two real clients over
-  the real relay).
+  messages are rejected (55 automated tests incl. official NIST ACVP
+  known-answer vectors for ML-KEM-768/ML-DSA-65, two real clients over
+  the real relay, and OS-keyring store tests).
 - Relay: token-authenticated WebSocket, bounded queues/mailboxes,
   rate-limited, metadata-only logging, zero retention.
-- Clients: CLI and a loopback web UI (all cryptography in Rust; the
-  browser page performs no cryptography).
+- Clients: **Tauri desktop app** (`apps/desktop`, Windows MSI/NSIS
+  installers), CLI, and a loopback web UI — all cryptography in Rust;
+  the webview performs no cryptography. Identity keys live in the OS
+  credential store (Windows Credential Manager verified) with an
+  explicit Argon2id passphrase-file fallback and verified migration
+  between the two.
 
 ## Quick start (Windows / PowerShell)
 
@@ -54,7 +59,17 @@ Fully automated version of exactly that flow: `.\scripts\demo.ps1`
 CLI mode: run `wsup-client` without `--ui`; commands are `/help`,
 `/status`, `/peer <routing-hex>`, `/verify <fingerprint>`, `/reset-trust`,
 `/reset-session`, `/quit`. Plain lines are sent as messages (queued until
-the encrypted session confirms).
+the encrypted session confirms). Add `--store-mode keyring` for a new
+keyring-backed store, or `--migrate-to-keyring` / `--migrate-to-passphrase`
+to migrate an existing store explicitly (never silently).
+
+Desktop app (Windows): `.\scripts\build_desktop.ps1` builds the frontend,
+the Tauri exe, MSI + NSIS installers and SHA-256 checksums (unsigned —
+no code-signing cert; SmartScreen will warn). `.\scripts\verify_install.ps1`
+installs, launches, screenshots, and uninstalls to prove the package.
+See `docs/RELEASE_GATES.md` for the v0.2.0-alpha gate table (including
+what remains BLOCKED: external crypto review, cargo-fuzz on this
+toolchain, production claims).
 
 ## Verify
 

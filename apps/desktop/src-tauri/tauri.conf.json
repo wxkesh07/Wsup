@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "WSUP",
+  "version": "0.2.0",
+  "identifier": "com.wsup.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "WSUP",
+        "width": 1120,
+        "height": 780,
+        "minWidth": 720,
+        "minHeight": 540,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost ws://localhost:1420"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["msi", "nsis"],
+    "category": "SocialNetwork",
+    "shortDescription": "Experimental post-quantum E2EE messaging (research prototype)",
+    "longDescription": "WSUP v0.2.0-alpha: local research prototype for post-quantum end-to-end encrypted messaging over an untrusted relay (ML-KEM-768, ML-DSA-65, AES-256-GCM). Not independently audited; not production-grade.",
+    "copyright": "Copyright 2026 WSUP contributors",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "wix": { "language": ["en-US"] },
+      "nsis": { "languages": ["English"] }
+    }
+  }
+}

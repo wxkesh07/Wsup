@@ -32,6 +32,16 @@ struct Args {
     /// Encrypted identity store path
     #[arg(long, default_value = ".wsup/identity.store")]
     store: String,
+    /// Store mode for a NEW store: passphrase (Argon2id file) or keyring
+    /// (OS credential store). Existing stores keep their mode; mismatches fail.
+    #[arg(long, default_value = "passphrase")]
+    store_mode: String,
+    /// Migrate an existing passphrase store to keyring mode, then continue
+    #[arg(long)]
+    migrate_to_keyring: bool,
+    /// Migrate an existing keyring store to passphrase mode, then continue
+    #[arg(long)]
+    migrate_to_passphrase: bool,
     /// Peer routing id (hex) to connect to at startup
     #[arg(long)]
     peer: Option<String>,
@@ -152,19 +162,90 @@ fn env_required(name: &str, min_len: usize) -> String {
 async fn main() {
     let args = Args::parse();
     let token = env_required(&args.token_env, 16);
-    let passphrase = env_required(&args.passphrase_env, 8);
-    if passphrase.len() < 12 {
-        eprintln!("warning: passphrase under 12 characters is weak; use a long random one");
-    }
-
-    let store = match FileStore::load_or_create(&args.store, &passphrase) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("identity store error: {e}");
+    let store_path = std::path::PathBuf::from(&args.store);
+    let need_passphrase = |args: &Args| -> String {
+        let p = env_required(&args.passphrase_env, 8);
+        if p.len() < 12 {
+            eprintln!("warning: passphrase under 12 characters is weak; use a long random one");
+        }
+        p
+    };
+    let existing_mode = wsup_client::store_is_keyring(&store_path);
+    let store: Box<dyn wsup_client::IdentityStore> = match (
+        args.migrate_to_keyring,
+        args.migrate_to_passphrase,
+    ) {
+        (true, true) => {
+            eprintln!(
+                "error: --migrate-to-keyring and --migrate-to-passphrase are mutually exclusive"
+            );
             std::process::exit(2);
         }
+        (true, false) => {
+            let passphrase = need_passphrase(&args);
+            match wsup_client::migrate_passphrase_to_keyring(&store_path, &passphrase) {
+                Ok(s) => {
+                    println!("migrated identity store to OS keyring mode");
+                    Box::new(s)
+                }
+                Err(e) => {
+                    eprintln!("migration to keyring failed: {e}");
+                    std::process::exit(2);
+                }
+            }
+        }
+        (false, true) => {
+            let passphrase = need_passphrase(&args);
+            match wsup_client::migrate_keyring_to_passphrase(&store_path, &passphrase) {
+                Ok(s) => {
+                    println!("migrated identity store to passphrase mode");
+                    Box::new(s)
+                }
+                Err(e) => {
+                    eprintln!("migration to passphrase failed: {e}");
+                    std::process::exit(2);
+                }
+            }
+        }
+        (false, false) => {
+            let use_keyring = match existing_mode {
+                Some(true) => true,
+                Some(false) => false,
+                None => match args.store_mode.as_str() {
+                    "keyring" => true,
+                    "passphrase" => false,
+                    other => {
+                        eprintln!(
+                            "error: --store-mode must be passphrase or keyring (got {other})"
+                        );
+                        std::process::exit(2);
+                    }
+                },
+            };
+            if use_keyring {
+                match wsup_client::KeyringStore::load_or_create(&store_path) {
+                    Ok(s) => Box::new(s),
+                    Err(e) => {
+                        eprintln!("identity store error: {e}");
+                        eprintln!(
+                            "hint: no silent fallback — use --migrate-to-passphrase only if you intend to leave keyring mode"
+                        );
+                        std::process::exit(2);
+                    }
+                }
+            } else {
+                let passphrase = need_passphrase(&args);
+                match FileStore::load_or_create(&store_path, &passphrase) {
+                    Ok(s) => Box::new(s),
+                    Err(e) => {
+                        eprintln!("identity store error: {e}");
+                        std::process::exit(2);
+                    }
+                }
+            }
+        }
     };
-    let client = ClientState::new(Box::new(store)).expect("client state");
+    let client = ClientState::new(store).expect("client state");
     let routing = client.routing();
     println!("WSUP client (EXPERIMENTAL — local research prototype, not audited)");
     println!("your routing id : {}", routing.to_hex());

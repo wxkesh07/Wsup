@@ -57,3 +57,35 @@ it session-locally when present. No software was installed.
 `crates/wsup-crypto/examples/bench.rs` (std timing, p50/p95, n stated).
 Rationale: zero extra dependencies, same evidentiary value for a prototype;
 Criterion can replace it without protocol impact.
+
+## D10 — ACVP vectors vendored as extracted subsets (2026-12-25)
+Official vectors from usnistgov/ACVP-Server v1.1.0.42 internalProjection
+files, extracted to ML-KEM-768/ML-DSA-65-only fixtures by
+`scripts/extract_acvp_subset.py` (tcIds preserved; raw downloads not
+committed). Wycheproof AES-GCM subset similarly extracted. Skipped groups
+(HashML-DSA preHash, internal-pure sigVer) are counted in-test, not dropped
+silently. KAT pass = primitive-conformance evidence, not an audit.
+
+## D11 — Keyring wrapping-key design (2026-12-25)
+v2 store file encrypts the same Persisted JSON under a random wrapping key
+held only in the OS credential store (`keyring` crate, platform-native
+features explicitly enabled — without them it silently uses an in-memory
+mock). v1 Argon2id passphrase mode remains an explicit alternative;
+migration is bidirectional, temp+rename, verified by reload; mode is
+detected from file magic and mismatches fail closed (no silent downgrade).
+Keyring account derives from canonical-parent+filename hash (stable
+before/after first creation).
+
+## D12 — Desktop shell: Tauri 2 + React, bundle version 0.2.0 (2026-12-25)
+Tauri app reuses `wsup-client` ClientState + transport drive; webview has
+no crypto and minimal capabilities/CSP. Bundle version set to `0.2.0`
+because WiX rejects semver prerelease identifiers for MSI; alpha status
+is carried by docs/UI/package metadata. Installers unsigned (no cert).
+
+## D13 — Security tooling installs are user-level only (2026-12-25)
+cargo-audit 0.23.0, cargo-deny 0.22.3, cargo-fuzz 0.13.2 installed under
+~/.cargo/bin with nightly-2025-09-01 (current nightly breaks
+is_terminal_polyfill). cargo-fuzz campaigns remain BLOCKED on Windows
+(ASan unsupported MSVC/GNU; build-std sysroot failure) — recorded, with
+in-tree mutation sweep as executed fallback. deny.toml migrated to the
+0.22 deny-by-default schema.

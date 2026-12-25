@@ -25,10 +25,14 @@ tokio.workspace = true
 tokio-tungstenite = "0.28"
 futures-util = "0.3"
 argon2 = "0.5"
+sha2 = "0.10"
 aes-gcm = "0.10"
 getrandom.workspace = true
 zeroize.workspace = true
 clap = { version = "4", features = ["derive"] }
+# Platform-native credential stores (each feature is target-gated upstream):
+# Windows Credential Manager / macOS Keychain / Linux Secret Service+keyutils.
+keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native", "sync-secret-service"] }
 axum = { version = "0.8", features = ["ws"] }
 
 [dev-dependencies]

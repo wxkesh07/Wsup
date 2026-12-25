@@ -1,0 +1,30 @@
+[workspace]
+
+[package]
+name = "wsup-desktop"
+version = "0.2.0-alpha"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "WSUP desktop application (Tauri 2 shell; all cryptography in Rust via wsup-client)"
+
+[[bin]]
+name = "wsup"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+wsup-client = { path = "../../../crates/wsup-client" }
+wsup-core = { path = "../../../crates/wsup-core" }
+wsup-crypto = { path = "../../../crates/wsup-crypto" }
+futures-util = "0.3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

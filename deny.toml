@@ -1,12 +1,9 @@
-# cargo-deny configuration (run when cargo-deny is available; see
-# docs/KNOWN_ISSUES.md — not installed in the dev environment yet).
+# cargo-deny configuration (cargo-deny 0.22). Licenses are deny-by-default:
+# only the SPDX identifiers in `allow` are permitted.
 [advisories]
-version = 2
 yanked = "deny"
 
 [licenses]
-version = 2
-unlicensed = "deny"
 allow = [
     "MIT",
     "Apache-2.0",
@@ -18,10 +15,12 @@ allow = [
     "Zlib",
 ]
 confidence-threshold = 0.8
+unused-allowed-license = "allow"
 
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+allow-wildcard-paths = true
 
 [sources]
 unknown-registry = "deny"
