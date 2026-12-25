@@ -1,0 +1,20 @@
+[package]
+name = "wsup-crypto"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "WSUP crypto adapters (ML-KEM-768, ML-DSA-65, AES-256-GCM, HKDF-SHA256) and handshake state machines. Experimental protocol."
+
+[dependencies]
+wsup-core.workspace = true
+thiserror.workspace = true
+ml-kem = { version = "0.3", features = ["getrandom", "zeroize"] }
+ml-dsa = { version = "0.1", features = ["getrandom", "zeroize"] }
+aes-gcm = "0.10"
+hkdf = "0.12"
+sha2 = "0.10"
+hmac = "0.12"
+getrandom.workspace = true
+zeroize.workspace = true

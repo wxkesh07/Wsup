@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WSUP — experimental PQ messaging (local)</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0e14; --panel:#131826; --line:#26304a; --text:#e6ebf5; --muted:#9fb0cc; --ok:#2fbf71; --warn:#e0a63c; --bad:#e5534b; --accent:#5b9dff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:860px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:14px; }
+  .warnbox { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin:12px 0; background:#241b08; font-size:13px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin:14px 0; }
+  .pills { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
+  .pill { border-radius:999px; padding:4px 12px; font-size:13px; border:1px solid var(--line); }
+  .pill.ok { border-color:var(--ok); color:#b9f4d2; } .pill.warn { border-color:var(--warn); color:#ffe1a8; } .pill.bad { border-color:var(--bad); color:#ffc4c0; }
+  code, .fp { font-family: ui-monospace, Consolas, monospace; font-size:12.5px; word-break:break-all; }
+  .fp { background:#0d1220; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input[type=text] { width:100%; padding:10px; border-radius:8px; border:1px solid var(--line); background:#0d1220; color:var(--text); }
+  input:focus-visible, button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button { margin-top:10px; padding:9px 16px; border-radius:8px; border:1px solid var(--accent); background:#173a6b; color:#dceaff; cursor:pointer; font-size:14px; }
+  button:hover { background:#1d4b8a; }
+  #messages { display:flex; flex-direction:column; gap:8px; min-height:120px; }
+  .msg { background:#0d1220; border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+  .msg .from { color:var(--muted); font-size:12px; }
+  .events { color:var(--muted); font-size:12.5px; } .events div::before { content:"· "; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>WSUP</h1>
+  <div class="sub">Experimental local research prototype · ML-KEM-768 / ML-DSA-65 / AES-256-GCM · <strong>not audited, not production-grade</strong></div>
+
+  <div class="warnbox" role="alert">
+    Identity is <strong>UNVERIFIED</strong> until the other person reads you their fingerprint
+    out-of-band (in person or on a voice call) and you both confirm it matches.
+    First-contact trust can be impersonated by a malicious relay.
+    Transport-connected does <em>not</em> mean encrypted or verified — check all three indicators below.
+  </div>
+
+  <section class="panel" aria-labelledby="id-h">
+    <h2 id="id-h" style="font-size:16px;margin:0">Your identity</h2>
+    <div class="pills">
+      <span class="pill" id="pill-transport">transport: …</span>
+      <span class="pill" id="pill-session">encrypted session: …</span>
+      <span class="pill" id="pill-trust">identity trust: …</span>
+    </div>
+    <label>Your routing ID (give this to your peer)</label>
+    <code id="routing">…</code>
+    <label>Your fingerprint (read this to your peer out-of-band)</label>
+    <div class="fp" id="fingerprint">…</div>
+    <label for="peer">Peer routing ID</label>
+    <input type="text" id="peer" autocomplete="off" placeholder="32 hex chars, from your peer">
+    <button id="connect" type="button">Connect (start encrypted handshake)</button>
+    <label for="verifyfp">Peer fingerprint — paste exactly what they read to you, then verify</label>
+    <input type="text" id="verifyfp" autocomplete="off" placeholder="64 hex chars">
+    <button id="verify" type="button">Mark peer VERIFIED (fingerprint match)</button>
+  </section>
+
+  <section class="panel" aria-labelledby="chat-h">
+    <h2 id="chat-h" style="font-size:16px;margin:0 0 10px">Conversation</h2>
+    <div id="messages" aria-live="polite"><div class="events">No messages yet.</div></div>
+    <label for="text">Message (queued until the encrypted session is confirmed)</label>
+    <div class="row">
+      <input type="text" id="text" autocomplete="off" placeholder="Type a message and press Send">
+      <button id="send" type="button" style="flex:0 0 auto;margin-top:0">Send</button>
+    </div>
+    <label>Local client events</label>
+    <div class="events" id="events"></div>
+  </section>
+  <p class="sub">All cryptography runs in the local Rust process serving this page. This page never encrypts anything.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+async function post(path, body) {
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  return r.json().catch(() => ({}));
+}
+function pill(el, label, cls) { el.textContent = label; el.className = 'pill ' + cls; }
+async function refresh() {
+  try {
+    const s = await (await fetch('/api/status')).json();
+    $('routing').textContent = s.routing_hex;
+    $('fingerprint').textContent = s.fingerprint_display;
+    pill($('pill-transport'), s.transport_connected ? 'transport: connected to relay' : 'transport: disconnected', s.transport_connected ? 'ok' : 'bad');
+    pill($('pill-session'), 'encrypted session: ' + s.session_state, s.session_state === 'established' ? 'ok' : 'warn');
+    pill($('pill-trust'), 'identity trust: ' + s.peer_trust, s.peer_trust === 'verified' ? 'ok' : 'warn');
+    if (!document.activeElement || document.activeElement.id !== 'peer') {
+      if (s.peer_routing_hex) $('peer').value = s.peer_routing_hex;
+    }
+    const m = await (await fetch('/api/messages')).json();
+    const box = $('messages'); box.innerHTML = '';
+    if (!m.messages.length) box.innerHTML = '<div class="events">No messages yet.</div>';
+    for (const msg of m.messages) {
+      const d = document.createElement('div'); d.className = 'msg';
+      const f = document.createElement('div'); f.className = 'from'; f.textContent = 'from ' + msg.from_hex.slice(0,8) + '…';
+      const t = document.createElement('div'); t.textContent = msg.text;
+      d.append(f, t); box.appendChild(d);
+    }
+    $('events').innerHTML = '';
+    for (const e of (m.events || []).slice(-8)) {
+      const d = document.createElement('div'); d.textContent = e; $('events').appendChild(d);
+    }
+  } catch (e) { /* server restarting; next poll retries */ }
+}
+$('connect').addEventListener('click', async () => { await post('/api/connect', {peer: $('peer').value.trim()}); refresh(); });
+$('verify').addEventListener('click', async () => { const r = await post('/api/verify', {fingerprint: $('verifyfp').value.trim()}); alert(r.ok ? 'Peer marked VERIFIED.' : ('Verification failed: ' + (r.error || 'fingerprint mismatch'))); refresh(); });
+async function send() { const t = $('text').value; if (!t) return; $('text').value=''; await post('/api/send', {text:t}); refresh(); }
+$('send').addEventListener('click', send);
+$('text').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+setInterval(refresh, 900); refresh();
+</script>
+</body>
+</html>

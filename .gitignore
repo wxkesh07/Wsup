@@ -1,0 +1,5 @@
+/target/
+.wsup/
+*.store
+*.log
+.DS_Store

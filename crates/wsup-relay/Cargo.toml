@@ -1,0 +1,24 @@
+[package]
+name = "wsup-relay"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "WSUP opaque-envelope relay (loopback-first, bounded queues, no plaintext access)"
+
+[[bin]]
+name = "wsup-relay"
+path = "src/main.rs"
+
+[dependencies]
+wsup-core.workspace = true
+tokio.workspace = true
+axum = { version = "0.8", features = ["ws"] }
+futures-util = "0.3"
+sha2 = "0.10"
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio-tungstenite = "0.28"
